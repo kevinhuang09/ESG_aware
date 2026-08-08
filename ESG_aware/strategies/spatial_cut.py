@@ -2,7 +2,7 @@ from typing import List, Dict
 from models import TaxiDriver, Location
 from strategies.base import BaseStrategy
 
-class SpaitalPartitionstrategy(BaseStrategy):
+class SpatialPartitionStrategy(BaseStrategy):
     """
     one machine process inner range
     one machine process outer range
