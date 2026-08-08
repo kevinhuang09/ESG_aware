@@ -15,8 +15,16 @@
 ## 🛠 系統環境需求
 
 - **Python Version**: `3.11.0`
-- **Envoronment name**: `ESG_aware`
-- **外掛依賴 (Dependencies)**：僅使用 Python 標準庫 (`math`, `typing`, `abc`)，無需額外安裝 `pip` 第三方套件。
+- **Environment Name**: `ESG_aware`
+- **外掛依賴 (Dependencies)**:
+  - **第三方套件**：
+    - `numpy`
+    - `matplotlib`
+  - **Python 標準庫**：`typing`, `abc`, `math`
+  - **安裝指令**：
+    ```bash
+    mamba install numpy matplotlib
+    ```
 
 ---
 
