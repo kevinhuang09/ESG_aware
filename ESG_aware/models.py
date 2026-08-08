@@ -4,7 +4,7 @@ from typing import List
 class Location:
     def __init__(self, loc_id : str, x : float, y : float):
         self.loc_id = loc_id
-        self.x = x, self.y = y
+        self.x, self.y = x, y
     def distance_to(self, other : "Location") -> float:
         return math.hypot(self.x - other.x, self.y - other.y)
     def __repr__(self) -> str:
