@@ -19,7 +19,7 @@ class TaxiDriver:
     def total_distance(self) -> float:
         """count driver current total distance"""
         dist = 0.0
-        curr = self.sdtart_loc
+        curr = self.start_loc
         for loc in self.assigned_route:
             dist += curr.distance_to(loc)
             curr = loc

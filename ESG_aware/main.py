@@ -1,6 +1,7 @@
 import os
-from models import Location
+from models import Location, TaxiDriver
 from visualization import plot_locations
+from strategies import spatial_cut
 
 def load_locations(filename : str = "points.txt") -> list[Location]:
     """
