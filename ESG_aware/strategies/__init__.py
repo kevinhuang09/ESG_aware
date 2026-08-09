@@ -1,5 +1,7 @@
+# ESG_aware/strategies/__init__.py
+
 from .base import BaseStrategy
-from .spatial_cut import SpatialPartitionStrategy
+from .habitual import HabitualStrategy
 from .carbon_aware import CarbonAwareStrategy
 
-__all__ = ["BaseStrategy", "SpatialPartitionStrategy", "CarbonAwareStrategy"]
+__all__ = ["BaseStrategy", "HabitualStrategy", "CarbonAwareStrategy"]

@@ -1,50 +1,28 @@
-import math
-from typing import List
-import config
+# ESG_aware/models.py
 
-class Location:
-    def __init__(self, loc_id: str, x: float, y: float):
-        self.loc_id = loc_id
-        self.x, self.y = x, y
-
-    def distance_to(self, other: "Location") -> float:
-        return math.hypot(self.x - other.x, self.y - other.y)
-
-    def __repr__(self) -> str:
-        return f"Loc({self.loc_id})"
-
-class TaxiDriver:
-    def __init__(self, driver_id: str, start_loc: Location, initial_mileage: float = 0.0):
-        self.driver_id = driver_id
-        self.start_loc = start_loc
-        self.current_loc = start_loc
-        self.assigned_route: List[Location] = []
+class CompanyCar:
+    def __init__(self, car_id: str, initial_mileage: float):
+        self.car_id = car_id
         self.initial_mileage = initial_mileage
+        self.current_mileage = initial_mileage
 
-    def route_distance(self) -> float:
-        """計算本次派單任務產生的里程數"""
-        dist = 0.0
-        curr = self.start_loc
-        for loc in self.assigned_route:
-            dist += curr.distance_to(loc)
-            curr = loc
-        return dist
+    def add_trip(self, distance: float):
+        """累加本次行駛里程"""
+        self.current_mileage += distance
 
-    def total_distance(self) -> float:
-        """車輛累計總里程 = 初始里程 + 本次任務里程"""
-        return self.initial_mileage + self.route_distance()
+    def total_trip_distance(self) -> float:
+        """計算這幾天的累計行駛里程"""
+        return self.current_mileage - self.initial_mileage
 
-    def get_carbon_factor(self) -> float:
-        """判斷碳排放加權係數：當總里程 > 門檻 (150) 時為 1.1，否則為 1.0"""
-        if self.total_distance() > config.MILEAGE_THRESHOLD:
-            return config.CARBON_FACTOR_HIGH
-        return config.CARBON_FACTOR_NORMAL
+    def is_exceeded(self, threshold: float) -> bool:
+        """檢查是否超過臨界點"""
+        return self.current_mileage > threshold
 
-    def carbon_emissions(self) -> float:
-        """計算本次任務碳排放量 = 本次任務里程 * 碳排放加權係數"""
-        return self.route_distance() * self.get_carbon_factor()
+    def get_carbon_factor(self, threshold: float, factor_normal: float, factor_high: float) -> float:
+        """取得當前碳排係數"""
+        return factor_high if self.is_exceeded(threshold) else factor_normal
 
-    def reset(self):
-        """重置司機任務狀態以利更換策略"""
-        self.current_loc = self.start_loc
-        self.assigned_route = []
+    def calculate_carbon(self, threshold: float, factor_normal: float, factor_high: float) -> float:
+        """計算總碳排放量"""
+        factor = self.get_carbon_factor(threshold, factor_normal, factor_high)
+        return self.total_trip_distance() * factor
