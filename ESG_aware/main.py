@@ -1,51 +1,72 @@
-import os
+# ESG_aware/main.py
+
+import unicodedata
 import config
-from models import Location, TaxiDriver
-from strategies.spatial_cut import SpatialPartitionStrategy
-from strategies.carbon_aware import CarbonAwareStrategy
-from tk_visualization import draw_routes_tk
+from models import CompanyCar
+from strategies import HabitualStrategy, CarbonAwareStrategy
 
-def load_locations(filename: str = config.POINTS_FILE) -> list[Location]:
-    if not os.path.exists(filename):
-        raise FileNotFoundError(f"not found {filename}")
+def get_display_width(s: str) -> int:
+    """計算字串在 Terminal 上的顯示寬度（全形中文字算 2，半形英數算 1）"""
+    return sum(2 if unicodedata.east_asian_width(c) in ('F', 'W') else 1 for c in str(s))
 
-    locations = []
-    with open(filename, "r", encoding="utf-8") as file:
-        for i, line in enumerate(file, start=1):
-            line = line.strip()
-            if line:
-                x_str, y_str = line.split()
-                locations.append(Location(loc_id=f"P{i}", x=float(x_str), y=float(y_str)))
-    return locations
+def fmt(s, width: int) -> str:
+    """自動補齊空白以維持欄位視覺寬度整齊"""
+    s_str = str(s)
+    pad = max(0, width - get_display_width(s_str))
+    return s_str + ' ' * pad
 
 def main():
-    start_loc = Location(loc_id="Start", x=0.0, y=0.0)
-    target_locations = load_locations(config.POINTS_FILE)
+    # ==========================================================
+    # 策略切換（取消註解欲使用的策略）
+    # ==========================================================
+    # strategy = HabitualStrategy()      # 策略一：習慣用車策略
+    strategy = CarbonAwareStrategy()   # 策略二：低碳平衡策略
+    # ==========================================================
+
+    car_a = CompanyCar("公用車 A", config.INITIAL_MILEAGE["Car_A"])
+    car_b = CompanyCar("公用車 B", config.INITIAL_MILEAGE["Car_B"])
+
+    print(f"=== 執行策略：{strategy.name} ===\n")
     
-    driver_a = TaxiDriver("Driver_A", start_loc, config.INITIAL_MILEAGE.get("Driver_A", 0.0))
-    driver_b = TaxiDriver("Driver_B", start_loc, config.INITIAL_MILEAGE.get("Driver_B", 0.0))
-    drivers = [driver_a, driver_b]
+    # 定義欄位標題與視覺寬度
+    headers = ["日期", "車 A 目前里程", "車 B 目前里程", "訪員 C 下次里程", "訪員 D 下次里程", "決策"]
+    widths = [8, 16, 16, 16, 16, 35]
 
-    # 切換策略：改用 CarbonAwareStrategy
-    # strategy = SpatialPartitionStrategy()
-    strategy = CarbonAwareStrategy()
-    strategy.plan_routes(drivers, target_locations)
+    # 印出表頭
+    header_line = " | ".join(fmt(h, w) for h, w in zip(headers, widths))
+    print(header_line)
+    print("-" * get_display_width(header_line))
 
-    print(f"執行策略: {strategy.name}")
-    print("=" * 65)
-    for driver in drivers:
-        route_str = " -> ".join([loc.loc_id for loc in [start_loc] + driver.assigned_route])
-        print(f"🚕 [{driver.driver_id}] 路線: {route_str}")
-        print(f"   初始里程: {driver.initial_mileage:.2f} | 本次里程: {driver.route_distance():.2f} | 總里程: {driver.total_distance():.2f}")
-        print(f"   碳排係數: {driver.get_carbon_factor():.1f}x | 碳排放量: {driver.carbon_emissions():.2f}")
-        print("-" * 65)
+    # 印出每日紀錄
+    for task in config.DAILY_TASKS:
+        day_str = task["day"]
+        c_dist = task["Visitor_C"]
+        d_dist = task["Visitor_D"]
+        
+        cur_a, cur_b = car_a.current_mileage, car_b.current_mileage
+        decision = strategy.assign_cars(task, car_a, car_b)
 
-    total_task_dist = sum(d.route_distance() for d in drivers)
-    total_carbon = sum(d.carbon_emissions() for d in drivers)
-    print(f"📊 車隊總任務里程: {total_task_dist:.2f}")
-    print(f"🌱 車隊總碳排放量: {total_carbon:.2f}\n")
+        row = [
+            day_str,
+            f"{cur_a:.0f}",
+            f"{cur_b:.0f}",
+            f"{c_dist:.0f}",
+            f"{d_dist:.0f}",
+            decision
+        ]
+        print(" | ".join(fmt(val, w) for val, w in zip(row, widths)))
 
-    draw_routes_tk(start_loc, target_locations, drivers, title=strategy.name)
+    # 印出第四天狀態
+    row_day4 = ["第四天", f"{car_a.current_mileage:.0f}", f"{car_b.current_mileage:.0f}", "-", "-", "-"]
+    print(" | ".join(fmt(val, w) for val, w in zip(row_day4, widths)))
+    print("=" * get_display_width(header_line))
+
+    # 門檻結果評估（使用迴圈確保公用車 A 與 B 均會被印出）
+    threshold = config.MILEAGE_THRESHOLD
+    print(f"\n【最終碳排結果分析】")
+    for car in [car_a, car_b]:
+        res = f"{'超過' if car.is_exceeded(threshold) else '沒超過'} {threshold:.0f} 臨界點"
+        print(f"{car.car_id}: 最終里程 {car.current_mileage:.0f} km -> {res}")
 
 if __name__ == "__main__":
     main()

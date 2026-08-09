@@ -1,15 +1,14 @@
+# ESG_aware/strategies/base.py
+
 from abc import ABC, abstractmethod
-from typing import List, Dict
-from models import TaxiDriver, Location
+from models import CompanyCar
 
 class BaseStrategy(ABC):
-    """define abstract base of all route method"""
-    def __init__(self, name : str):
+    """公用車派單策略抽象基類"""
+    def __init__(self, name: str):
         self.name = name
+
     @abstractmethod
-    def plan_routes(self, drivers : List[TaxiDriver], Locations : List[Location]) -> Dict[str, List[Location]]:
-        """
-        kernel algorithm interface
-        put driver list and target location list
-        """
+    def assign_cars(self, task: dict, car_a: CompanyCar, car_b: CompanyCar) -> str:
+        """派單與里程計算介面"""
         pass

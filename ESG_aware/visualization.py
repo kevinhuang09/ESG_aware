@@ -1,48 +1,77 @@
+# ESG_aware/visualization.py
+
 import matplotlib.pyplot as plt
-from typing import List
-from models import Location
+import config
+from models import CompanyCar
+from strategies import HabitualStrategy, CarbonAwareStrategy
 
-def plot_locations(start_loc : Location, target_locations : List[Location], title : str = "ESG aware - Locations Overview"):
-    """
-    draw all start point and all points
-    """
-    plt.figure(figsize = (8, 8))
+def run_simulation(strategy_cls):
+    """Run simulation and record daily mileage history"""
+    car_a = CompanyCar("Company Car A", config.INITIAL_MILEAGE["Car_A"])
+    car_b = CompanyCar("Company Car B", config.INITIAL_MILEAGE["Car_B"])
+    strategy = strategy_cls()
 
-    # draw point - green point
-    plt.scatter(
-        start_loc.x, start_loc.y, 
-        color="green", s=200, marker="*", zorder=5, label=f"Start: {start_loc.loc_id}"
-    )
-    plt.text(
-        start_loc.x + 0.2, start_loc.y + 0.2, 
-        f"{start_loc.loc_id} (0,0)", fontsize=11, fontweight="bold", color="green"
-    )
+    days = ["Day 1", "Day 2", "Day 3", "Day 4"]
+    history_a = [car_a.current_mileage]
+    history_b = [car_b.current_mileage]
 
-    # draw target points - blue point
-    x_coords = [loc.x for loc in target_locations]
-    y_coords = [loc.y for loc in target_locations]
+    for task in config.DAILY_TASKS:
+        strategy.assign_cars(task, car_a, car_b)
+        history_a.append(car_a.current_mileage)
+        history_b.append(car_b.current_mileage)
 
-    plt.scatter(
-        x_coords, y_coords, 
-        color="blue", s=90, marker="o", zorder=4, label=f"Targets ({len(target_locations)})"
-    )
+    return days, history_a, history_b
 
-    # write all points coordinates
-    for loc in target_locations:
-        plt.text(
-            loc.x + 0.2, loc.y + 0.2, 
-            f"{loc.loc_id} ({loc.x:.2f}, {loc.y:.2f})", fontsize=9
-        )
+def annotate_dynamic(ax, days, s_a, s_b):
+    """Dynamically adjust text offset based on value comparison to prevent overlap"""
+    for i, (va, vb) in enumerate(zip(s_a, s_b)):
+        # If Car A is higher or equal, push A up and B down; otherwise swap offsets
+        if va >= vb:
+            offset_a, offset_b = (0, 7), (0, -15)
+        else:
+            offset_a, offset_b = (0, -15), (0, 7)
 
-    # picture format setting
-    plt.axhline(0, color="gray", linestyle="--", alpha=0.4)
-    plt.axvline(0, color="gray", linestyle="--", alpha=0.4)
-    plt.grid(True, linestyle=":", alpha=0.6)
+        ax.annotate(f"{va:.0f}", (days[i], va), textcoords="offset points", xytext=offset_a, 
+                    ha='center', fontsize=9, fontweight='bold', color='#E63946')
+        ax.annotate(f"{vb:.0f}", (days[i], vb), textcoords="offset points", xytext=offset_b, 
+                    ha='center', fontsize=9, fontweight='bold', color='#1D3557')
 
-    plt.title(title, fontsize=14)
-    plt.xlabel("X Coordinate")
-    plt.ylabel("Y Coordinate")
-    plt.axis("equal")
-    plt.legend(loc="upper right")
+def plot_comparison():
+    days, s1_a, s1_b = run_simulation(HabitualStrategy)
+    _, s2_a, s2_b = run_simulation(CarbonAwareStrategy)
 
-    plt.show()
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), sharey=True)
+    threshold = config.MILEAGE_THRESHOLD
+
+    # --- Left: Strategy 1 (Habitual Strategy) ---
+    ax1.plot(days, s1_a, marker='o', linewidth=2.5, label='Car A', color='#E63946')
+    ax1.plot(days, s1_b, marker='s', linewidth=2.5, label='Car B', color='#1D3557')
+    ax1.axhline(y=threshold, color='red', linestyle='--', linewidth=1.5, label=f'Threshold ({threshold:.0f} km)')
+    ax1.set_title('Strategy 1: Habitual Strategy', fontsize=13, fontweight='bold')
+    ax1.set_ylabel('Mileage (km)', fontsize=11)
+    ax1.grid(True, linestyle=':', alpha=0.6)
+    ax1.legend()
+    annotate_dynamic(ax1, days, s1_a, s1_b)
+
+    # --- Right: Strategy 2 (Carbon-Aware Strategy) ---
+    ax2.plot(days, s2_a, marker='o', linewidth=2.5, label='Car A', color='#E63946')
+    ax2.plot(days, s2_b, marker='s', linewidth=2.5, label='Car B', color='#1D3557')
+    ax2.axhline(y=threshold, color='red', linestyle='--', linewidth=1.5, label=f'Threshold ({threshold:.0f} km)')
+    ax2.set_title('Strategy 2: Carbon-Aware Strategy', fontsize=13, fontweight='bold')
+    ax2.grid(True, linestyle=':', alpha=0.6)
+    ax2.legend()
+    annotate_dynamic(ax2, days, s2_a, s2_b)
+
+    plt.suptitle('Vehicle Mileage Growth and Threshold Comparison Across Strategies', fontsize=15, fontweight='bold')
+    plt.tight_layout()
+    
+    plt.savefig("strategy_comparison.png", dpi=300)
+    print("✅ Chart saved successfully as 'strategy_comparison.png' without overlapping labels!")
+
+    try:
+        plt.show()
+    except Exception:
+        pass
+
+if __name__ == "__main__":
+    plot_comparison()
